@@ -1665,7 +1665,7 @@ body,body *{font-size-adjust:0.52}
  <div class="seg" id="arSeg" role="group" aria-label="Aspect ratio"><button data-ar="16:9">16:9</button><button data-ar="16:10" class="on">16:10</button><button data-ar="4:3">4:3</button></div>
  
  <button id="btnRev" title="Review: highlight, draw boxes and comment (M)">Comment <span class="cnt"></span><kbd>M</kbd></button>
- <button id="btnNotes" title="Speaker notes (N)">Notes <kbd>N</kbd></button>
+ <button id="btnPresenter" title="Presenter view in a separate window (P)">Presenter <kbd>P</kbd></button>  <button id="btnNotes" title="Speaker notes (N)">Notes <kbd>N</kbd></button>
  <button id="btnEdit" title="Edit text (E)">Edit <kbd>E</kbd></button>
  <button id="btnCopy" class="editonly" title="Copy the edited deck as HTML">Copy HTML</button>
  <button id="btnReset" class="editonly" title="Discard all edits">Reset edits</button>
@@ -3456,6 +3456,87 @@ addEventListener('keydown',e=>{if(!L.classList.contains('open'))return;e.stopImm
  H.addEventListener('dblclick',()=>{J.style.left='';J.style.top='';J.style.bottom='';J.style.transform='';J.style.maxHeight='';J.classList.remove('moved');});
 })();
 
+</script>
+
+<script>
+(()=>{
+let pw=null, last='', t0=Date.now();
+const $=s=>document.querySelector(s);
+const FS_KEY='presenter-font';
+function txt(el){return el?el.textContent.replace(/\s+/g,' ').trim():'';}
+function slideTitle(s){if(!s)return '';const h=s.querySelector('h2,h1');return txt(h)||s.dataset.title||'';}
+function state(){
+  const all=[...document.querySelectorAll('.slide')];
+  const s=document.querySelector('.slide.active')||all[0];const i=all.indexOf(s);
+  const aside=s.querySelector('aside.notes');
+  const bs=[...s.querySelectorAll('.vbar button')];
+  const on=bs.findIndex(b=>b.classList.contains('on'));
+  const steps=s.querySelectorAll('[data-step]').length;
+  const dots=($('#counter .dots')||{}).textContent||'';
+  return {i,n:all.length,title:slideTitle(s),notes:aside?aside.innerHTML:'',views:bs.map(b=>txt(b)),on,next:slideTitle(all[i+1]),dots,steps};
+}
+const CSS=`
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font-family:"Times New Roman",Times,Tinos,serif;background:#f6f7fb;color:#152033;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:18px;padding:14px 22px;background:#152033;color:#fff}
+header .num{font-size:15px;opacity:.75;white-space:nowrap}header .ttl{font-size:22px;font-weight:700;flex:1;line-height:1.2}
+.clock{font-size:15px;opacity:.8;text-align:right;white-space:nowrap}.timer{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;min-width:96px;text-align:right}
+header button{font:inherit;font-size:13px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:4px 9px;cursor:pointer}
+.views{display:flex;flex-wrap:wrap;gap:6px;padding:10px 22px 0}
+.views button{font:inherit;font-size:15px;padding:5px 12px;border-radius:999px;border:1px solid #c9cfdc;background:#fff;cursor:pointer;color:#152033}
+.views button.on{background:#152033;color:#fff;border-color:#152033}
+main{flex:1;overflow:auto;padding:18px 26px 10px}
+#notes{font-size:var(--fs,26px);line-height:1.5;max-width:1100px}#notes p{margin:0 0 .7em}#notes ul{margin:.2em 0 .8em;padding-left:1.2em}
+.dots{color:#2b6cb0;letter-spacing:3px;font-size:16px;margin-left:8px}
+footer{display:flex;align-items:center;gap:12px;padding:12px 22px;border-top:1px solid #dde2ec;background:#fff}
+footer button{font:inherit;font-size:18px;padding:8px 18px;border-radius:10px;border:1px solid #c9cfdc;background:#fff;cursor:pointer}
+footer button.big{background:#152033;color:#fff;border-color:#152033}
+footer .nx{flex:1;font-size:17px;color:#5b6577}footer .nx b{color:#152033}
+footer .fs button{font-size:15px;padding:6px 10px}
+.gone{padding:40px;font-size:22px}`;
+function build(){
+  const d=pw.document;
+  d.open();d.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Presenter view</title><style>'+CSS+'</style></head><body>'+
+  '<header><div class="num" id="pNum"></div><div class="ttl" id="pTtl"></div><div class="clock" id="pClock"></div><div class="timer" id="pTimer">0:00</div><button id="pReset" title="Restart timer">Reset</button></header>'+
+  '<div class="views" id="pViews"></div><main><div id="notes"></div></main>'+
+  '<footer><button id="pPrev">&larr; Back</button><button id="pNext" class="big">Next &rarr;</button><div class="nx" id="pNx"></div>'+
+  '<span class="fs"><button id="pSm">A&minus;</button> <button id="pLg">A+</button></span></footer></body></html>');d.close();
+  let fs=+(localStorage.getItem(FS_KEY)||26);const setFs=v=>{fs=Math.max(16,Math.min(44,v));d.documentElement.style.setProperty('--fs',fs+'px');try{localStorage.setItem(FS_KEY,fs)}catch(e){}};setFs(fs);
+  const key=k=>window.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true}));
+  d.getElementById('pPrev').onclick=()=>key('ArrowLeft');d.getElementById('pNext').onclick=()=>key('ArrowRight');
+  d.getElementById('pSm').onclick=()=>setFs(fs-2);d.getElementById('pLg').onclick=()=>setFs(fs+2);
+  d.getElementById('pReset').onclick=()=>{t0=Date.now();};
+  pw.addEventListener('keydown',e=>{const k=e.key;if(['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','PageUp','PageDown',' ','Home','End'].includes(k)){e.preventDefault();key(k);}});
+  last='';
+}
+function render(){
+  if(!pw||pw.closed){pw=null;return;}
+  const d=pw.document;if(!d.getElementById('notes'))build();
+  const el=Math.floor((Date.now()-t0)/1000);d.getElementById('pTimer').textContent=Math.floor(el/60)+':'+String(el%60).padStart(2,'0');
+  d.getElementById('pClock').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  const st=state();const sig=JSON.stringify(st);if(sig===last)return;last=sig;
+  d.getElementById('pNum').innerHTML='Slide '+(st.i+1)+' / '+st.n+(st.dots?'<span class="dots">'+st.dots+'</span>':'');
+  d.getElementById('pTtl').textContent=st.title;
+  d.getElementById('notes').innerHTML=st.notes||'<p style="color:#8a93a3">No notes for this slide.</p>';
+  const v=d.getElementById('pViews');v.innerHTML='';
+  st.views.forEach((name,j)=>{const b=d.createElement('button');b.textContent=name;if(j===st.on)b.className='on';
+    b.onclick=()=>{const s=document.querySelector('.slide.active');const bb=s&&s.querySelectorAll('.vbar button')[j];if(bb)bb.click();};v.appendChild(b);});
+  v.style.display=st.views.length?'flex':'none';
+  d.getElementById('pNx').innerHTML=st.next?'Next slide: <b>'+st.next.replace(/</g,'&lt;')+'</b>':'Last slide';
+  d.querySelector('main').scrollTop=0;
+}
+function openPresenter(){
+  if(pw&&!pw.closed){pw.focus();return;}
+  pw=window.open('','presenterView','width=1100,height=760');
+  if(!pw){alert('Please allow pop-ups for this page to open the presenter view.');return;}
+  t0=Date.now();build();render();
+  const n=$('#notes');if(n&&n.classList.contains('open')&&typeof toggleNotes==='function')toggleNotes();
+}
+setInterval(render,300);
+addEventListener('beforeunload',()=>{if(pw&&!pw.closed){try{pw.document.body.innerHTML='<div class="gone">The slides window was closed.</div>'}catch(e){}}});
+const b=document.getElementById('btnPresenter');if(b)b.onclick=openPresenter;
+addEventListener('keydown',e=>{const t=e.target;if(t&&(t.isContentEditable||t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;if(e.key==='p'||e.key==='P')openPresenter();});
+})();
 </script>
 </body>
 </html>
