@@ -753,6 +753,22 @@ body,body *{font-size-adjust:0.52}
 .vsub{display:none!important}.vbar button{font-size:15.5px}.cap.mean{font-size:23px!important}.pt p{font-size:18.5px}.pt h3{font-size:21px}ul.ovl{font-size:27px}.ovtake{font-size:23px}.ovsrc{font-size:17px}
 .notesBody ul,#notesBody ul{margin:4px 0 10px;padding-left:1.2em}#notesBody li{margin:3px 0}
 </style>
+
+<style>
+.vbar button.tabhid{display:none}
+body.tabedit .vbar button.tabhid{display:inline-flex;opacity:.45;text-decoration:line-through}
+body.tabedit .vbar button{cursor:grab;position:relative;padding-right:30px}
+body.tabedit .vbar button.dragging{opacity:.35}
+body.tabedit .vbar button.dropL{box-shadow:-3px 0 0 var(--amber,#d99a2b)}
+body.tabedit .vbar button.dropR{box-shadow:3px 0 0 var(--amber,#d99a2b)}
+.vbar .tabeye{display:none}
+body.tabedit .vbar .tabeye{display:inline-flex;align-items:center;justify-content:center;position:absolute;right:5px;top:50%;translate:0 -50%;width:20px;height:20px;border-radius:50%;font-size:12px;line-height:1;background:rgba(0,0,0,.08);color:inherit;cursor:pointer}
+body.tabedit .vbar .tabeye:hover{background:rgba(0,0,0,.2)}
+.vbar .tabreset{display:none}
+body.tabedit .vbar .tabreset{display:inline-flex;font:600 13px/1 var(--body);padding:7px 10px;border-radius:999px;border:1px dashed var(--line,#c9cfdc);background:transparent;color:var(--muted);cursor:pointer}
+body.tabedit .vbar{outline:2px dashed rgba(217,154,43,.55);outline-offset:6px;border-radius:12px}
+#btnTabs.on{background:var(--ink);color:#fff}
+</style>
 </head>
 <body>
 <div class="bgfx" aria-hidden="true"></div>
@@ -1665,7 +1681,7 @@ body,body *{font-size-adjust:0.52}
  <div class="seg" id="arSeg" role="group" aria-label="Aspect ratio"><button data-ar="16:9">16:9</button><button data-ar="16:10" class="on">16:10</button><button data-ar="4:3">4:3</button></div>
  
  <button id="btnRev" title="Review: highlight, draw boxes and comment (M)">Comment <span class="cnt"></span><kbd>M</kbd></button>
- <button id="btnPresenter" title="Presenter view in a separate window (P)">Presenter <kbd>P</kbd></button>  <button id="btnNotes" title="Speaker notes (N)">Notes <kbd>N</kbd></button>
+ <button id="btnTabs" title="Reorder and hide the view tabs on each slide (O)">Tabs <kbd>O</kbd></button>  <button id="btnPresenter" title="Presenter view in a separate window (P)">Presenter <kbd>P</kbd></button>  <button id="btnNotes" title="Speaker notes (N)">Notes <kbd>N</kbd></button>
  <button id="btnEdit" title="Edit text (E)">Edit <kbd>E</kbd></button>
  <button id="btnCopy" class="editonly" title="Copy the edited deck as HTML">Copy HTML</button>
  <button id="btnReset" class="editonly" title="Discard all edits">Reset edits</button>
@@ -3469,11 +3485,11 @@ function state(){
   const all=[...document.querySelectorAll('.slide')];
   const s=document.querySelector('.slide.active')||all[0];const i=all.indexOf(s);
   const aside=s.querySelector('aside.notes');
-  const bs=[...s.querySelectorAll('.vbar button')];
+  const bs=[...s.querySelectorAll('.vbar > button[data-vi]')].filter(b=>!b.classList.contains('tabhid'));
   const on=bs.findIndex(b=>b.classList.contains('on'));
   const steps=s.querySelectorAll('[data-step]').length;
   const dots=($('#counter .dots')||{}).textContent||'';
-  return {i,n:all.length,title:slideTitle(s),notes:aside?aside.innerHTML:'',views:bs.map(b=>txt(b)),on,next:slideTitle(all[i+1]),dots,steps};
+  return {i,n:all.length,title:slideTitle(s),notes:aside?aside.innerHTML:'',views:bs.map(b=>b.dataset.label||txt(b)),on,next:slideTitle(all[i+1]),dots,steps};
 }
 const CSS=`
 *{box-sizing:border-box}html,body{margin:0;height:100%}
@@ -3520,7 +3536,7 @@ function render(){
   d.getElementById('notes').innerHTML=st.notes||'<p style="color:#8a93a3">No notes for this slide.</p>';
   const v=d.getElementById('pViews');v.innerHTML='';
   st.views.forEach((name,j)=>{const b=d.createElement('button');b.textContent=name;if(j===st.on)b.className='on';
-    b.onclick=()=>{const s=document.querySelector('.slide.active');const bb=s&&s.querySelectorAll('.vbar button')[j];if(bb)bb.click();};v.appendChild(b);});
+    b.onclick=()=>{const s=document.querySelector('.slide.active');const bb=s&&[...s.querySelectorAll('.vbar > button[data-vi]')].filter(x=>!x.classList.contains('tabhid'))[j];if(bb)bb.click();};v.appendChild(b);});
   v.style.display=st.views.length?'flex':'none';
   d.getElementById('pNx').innerHTML=st.next?'Next slide: <b>'+st.next.replace(/</g,'&lt;')+'</b>':'Last slide';
   d.querySelector('main').scrollTop=0;
@@ -3536,6 +3552,58 @@ setInterval(render,300);
 addEventListener('beforeunload',()=>{if(pw&&!pw.closed){try{pw.document.body.innerHTML='<div class="gone">The slides window was closed.</div>'}catch(e){}}});
 const b=document.getElementById('btnPresenter');if(b)b.onclick=openPresenter;
 addEventListener('keydown',e=>{const t=e.target;if(t&&(t.isContentEditable||t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;if(e.key==='p'||e.key==='P')openPresenter();});
+})();
+</script>
+
+<script>
+(()=>{
+const KEY='tabs:'+location.pathname+':'+(document.title||'');
+let all={};try{all=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(all))}catch(e){}};
+const say=m=>{try{if(typeof toast==='function')toast(m)}catch(e){}};
+document.querySelectorAll('.vwrap').forEach(w=>{
+  const sl=w.closest('.slide');if(!sl)return;const sid=sl.id;const bar=w.querySelector('.vbar');
+  const bs=[...bar.querySelectorAll(':scope > button')];
+  bs.forEach((b,i)=>{b.dataset.vi=i;b.dataset.label=b.textContent.trim();
+    const eye=document.createElement('span');eye.className='tabeye';eye.title='Hide / show this tab';eye.textContent='✕';
+    eye.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();toggleHide(b);});b.appendChild(eye);});
+  const reset=document.createElement('button');reset.className='tabreset';reset.type='button';reset.textContent='Reset tabs';
+  reset.addEventListener('click',e=>{e.stopPropagation();delete all[sid];save();apply(true);say('Tabs reset for this slide');});
+  const sub=bar.querySelector('.vsub');bar.insertBefore(reset,sub||null);
+  function cur(){return [...bar.querySelectorAll(':scope > button[data-vi]')];}
+  function store(){all[sid]={order:cur().map(b=>+b.dataset.vi),hidden:cur().filter(b=>b.classList.contains('tabhid')).map(b=>+b.dataset.vi)};save();}
+  function eyes(){bs.forEach(b=>{const e=b.querySelector('.tabeye');if(e){const h=b.classList.contains('tabhid');e.textContent=h?'+':'✕';e.title=h?'Show this tab':'Hide this tab';}});}
+  function firstVisible(){return cur().find(b=>!b.classList.contains('tabhid'));}
+  function ensureActive(){const on=cur().find(b=>b.classList.contains('on'));if(!on||on.classList.contains('tabhid')){const f=firstVisible();if(f)f.click();}}
+  function apply(isReset){
+    const st=all[sid];const byVi={};bs.forEach(b=>byVi[b.dataset.vi]=b);
+    let order=bs.map(b=>+b.dataset.vi);if(st&&st.order&&st.order.length===bs.length)order=st.order;
+    order.forEach(vi=>bar.insertBefore(byVi[vi],reset));
+    const hid=new Set((st&&st.hidden)||[]);bs.forEach(b=>b.classList.toggle('tabhid',hid.has(+b.dataset.vi)));
+    eyes();const f=firstVisible();if(f&&(isReset||st))f.click();
+  }
+  function toggleHide(b){
+    if(!b.classList.contains('tabhid')&&cur().filter(x=>!x.classList.contains('tabhid')).length<=1){say('At least one tab must stay visible');return;}
+    b.classList.toggle('tabhid');eyes();store();ensureActive();
+  }
+  // drag to reorder (only in tab-edit mode)
+  let drag=null;
+  bs.forEach(b=>{
+    b.addEventListener('dragstart',e=>{if(!document.body.classList.contains('tabedit')){e.preventDefault();return;}drag=b;b.classList.add('dragging');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',b.dataset.label)}catch(_){}});
+    b.addEventListener('dragend',()=>{b.classList.remove('dragging');cur().forEach(x=>x.classList.remove('dropL','dropR'));drag=null;});
+    b.addEventListener('dragover',e=>{if(!drag||drag===b||!bar.contains(drag))return;e.preventDefault();const r=b.getBoundingClientRect();const left=e.clientX<r.left+r.width/2;b.classList.toggle('dropL',left);b.classList.toggle('dropR',!left);});
+    b.addEventListener('dragleave',()=>b.classList.remove('dropL','dropR'));
+    b.addEventListener('drop',e=>{if(!drag||drag===b)return;e.preventDefault();const r=b.getBoundingClientRect();const left=e.clientX<r.left+r.width/2;
+      bar.insertBefore(drag,left?b:b.nextSibling);b.classList.remove('dropL','dropR');store();});
+  });
+  apply(false);
+  w._tabsApply=apply;
+});
+function setEdit(on){document.body.classList.toggle('tabedit',on);document.querySelectorAll('.vbar > button[data-vi]').forEach(b=>b.draggable=on);
+  const bt=document.getElementById('btnTabs');if(bt)bt.classList.toggle('on',on);
+  say(on?'Tab editing on: drag tabs to reorder, ✕ to hide or show. Press O again to finish.':'Tab editing off');}
+const bt=document.getElementById('btnTabs');if(bt)bt.onclick=()=>setEdit(!document.body.classList.contains('tabedit'));
+addEventListener('keydown',e=>{const t=e.target;if(t&&(t.isContentEditable||t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;if(e.key==='o'||e.key==='O')setEdit(!document.body.classList.contains('tabedit'));});
 })();
 </script>
 </body>
